@@ -97,8 +97,8 @@
         font-family:inherit;min-height:44px;
       }
       .chip[aria-pressed="true"]{background:var(--rose);border-color:var(--rose);color:#fff}
-      .chip-ofertas{border-color:var(--gold);color:#8a6414}
-      .chip-ofertas[aria-pressed="true"]{background:var(--gold);border-color:var(--gold);color:#fff}
+      .chip-ofertas{background:#e02030;border-color:#e02030;color:#fff;font-weight:800}
+      .chip-ofertas[aria-pressed="true"]{background:#b30f1d;border-color:#b30f1d;color:#fff}
 
       /* ---------- Catalog ---------- */
       .section{padding:26px 0 8px}
@@ -125,6 +125,7 @@
       .price{font-size:1.12rem;font-weight:800}
       .price small{font-size:.72rem;color:var(--muted);font-weight:600}
       .price .old{font-size:.86rem;color:var(--muted);font-weight:600;text-decoration:line-through;margin-right:6px}
+      .price .now{color:#e02030;font-size:1.26rem}
       .card-actions{display:flex;flex-direction:column;gap:7px;margin-top:6px}
       .btn-wa{
         display:inline-flex;align-items:center;justify-content:center;gap:7px;min-height:44px;
@@ -296,7 +297,7 @@
         <div class="wrap hero-grid">
           <div>
             <h1>Todo lo que buscas, en <em>un solo clóset</em></h1>
-            <p>Perfumería, ropa, belleza, hogar, maquillaje, zapatos y juguetes. Mira el catálogo, añade tu favorito al carrito y desde ahí envía tu pedido por WhatsApp. Y no te pierdas la pestaña de ofertas.</p>
+            <p>Perfumería, ropa, belleza, hogar, maquillaje, zapatos, juguetes, electrónica y más. Mira el catálogo, añade tu favorito al carrito y desde ahí envía tu pedido por WhatsApp. Y no te pierdas la pestaña de ofertas.</p>
             <div class="hero-ctas">
               <a class="btn btn-rose" href="#catalogo">Ver el catálogo</a>
             </div>
@@ -324,6 +325,8 @@
             <button class="chip" data-cat="maquillaje" aria-pressed="false">Maquillaje</button>
             <button class="chip" data-cat="zapatos" aria-pressed="false">Zapatos</button>
             <button class="chip" data-cat="jugueteria" aria-pressed="false">Juguetería</button>
+            <button class="chip" data-cat="electronica" aria-pressed="false">Electrónica</button>
+            <button class="chip" data-cat="otros" aria-pressed="false">Otros</button>
             <button class="chip chip-ofertas" data-cat="ofertas" aria-pressed="false">Ofertas</button>
           </div>
         </div>
@@ -459,7 +462,9 @@
         hogar: "Hogar",
         maquillaje: "Maquillaje",
         zapatos: "Zapatos",
-        jugueteria: "Juguetería"
+        jugueteria: "Juguetería",
+        electronica: "Electrónica",
+        otros: "Otros"
       };
 
       /* ---------- Catálogo en vivo desde el panel (Firestore) ---------- */
@@ -484,6 +489,8 @@
         if(s.indexOf("maquillaje") === 0) return "maquillaje";
         if(s.indexOf("zapato") === 0) return "zapatos";
         if(s.indexOf("juguete") === 0) return "jugueteria";
+        if(s.indexOf("electronic") === 0) return "electronica";
+        if(s.indexOf("otro") === 0) return "otros";
         if(s.indexOf("oferta") === 0) return "ofertas";
         return s;
       }
@@ -600,7 +607,8 @@
           var badges = "";
           if(p.old) badges += '<span class="offer-badge">−' + Math.round((1 - p.price / p.old) * 100) + '%</span>';
           if(soldOut) badges += '<span class="soldout-badge">Agotado</span>';
-          var priceHtml = (p.old ? '<span class="old">' + money(p.old) + '</span>' : '') + money(p.price) + ' <small>USD</small>';
+          var esOferta = !!p.old || p.cat === "ofertas";
+          var priceHtml = (p.old ? '<span class="old">' + money(p.old) + '</span>' : '') + (esOferta ? '<span class="now">' + money(p.price) + '</span>' : money(p.price)) + ' <small>USD</small>';
           var catLabel = CATS[p.cat] || p.catLabel || "";
           var actions;
           if(soldOut){
