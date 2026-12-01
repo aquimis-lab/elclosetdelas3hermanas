@@ -134,7 +134,6 @@
         display:inline-block; font-size:12px; font-weight:600; padding:3px 10px; border-radius:999px;
       }
       .badge-pagada{ background:var(--verde-bg); color:var(--verde); }
-      .badge-apartado{ background:var(--ambar-bg); color:var(--ambar); }
       .badge-duena{ background:var(--morado-suave); color:var(--morado-osc); }
       .badge-tienda{ background:var(--verde-bg); color:var(--verde); }
       .badge-sinpub{ background:var(--ambar-bg); color:var(--ambar); }
@@ -327,11 +326,10 @@
         <!-- RESUMEN -->
         <section id="vista-resumen" class="vista">
           <h2>Mi resumen</h2>
-          <p class="desc">Solo tus productos: lo que te corresponde de todas las ventas, lo que ya cobraste y lo que te deben por apartados.</p>
+          <p class="desc">Solo tus productos: lo que te corresponde de todas las ventas y lo que ya cobraste.</p>
           <div class="tarjetas">
             <div class="stat destacada"><div class="et">Te corresponde en total</div><div class="num" id="resTotal">$0.00</div></div>
             <div class="stat"><div class="et">Ya cobraste</div><div class="num" id="resCobrado">$0.00</div></div>
-            <div class="stat"><div class="et">Te deben (apartados)</div><div class="num" id="resDeben">$0.00</div></div>
           </div>
           <h3 style="font-size:15.5px;font-weight:700;margin-bottom:10px;">Tus últimos movimientos</h3>
           <div id="resMovimientos"></div>
@@ -425,12 +423,7 @@
                   <label for="ventaEstado">Estado de la venta</label>
                   <select id="ventaEstado">
                     <option value="pagada">Pagada completa</option>
-                    <option value="apartado">Apartado (con abonos)</option>
                   </select>
-                </div>
-                <div class="campo oculto" id="campoAbonoInicial">
-                  <label for="ventaAbono">Abono inicial ($)</label>
-                  <input id="ventaAbono" type="number" min="0" step="0.01" value="0" />
                 </div>
               </div>
               <div style="display:flex;justify-content:space-between;align-items:center;margin-top:14px;flex-wrap:wrap;gap:10px;">
@@ -449,7 +442,7 @@
         <!-- PEDIDOS WEB -->
         <section id="vista-pedidos" class="vista oculto">
           <h2>Pedidos web</h2>
-          <p class="desc">Cada vez que una clienta envía su carrito desde la tienda web, el pedido queda registrado aquí. Cada producto se valida por separado con un clic, porque la clienta puede llevarse solo una parte: «Se vendió» descuenta su stock en ese momento y lo suma a la venta del pedido (una sola venta por pedido, que reparte lo de cada una); «No se vendió» no toca nada. Cuando todos los productos están validados, el pedido se cierra solo. Con los botones «Avisar a…» de cada pedido, cada dueña recibe en su WhatsApp personal solo sus productos de ese pedido, para que entre a su panel a validarlos. Si una clienta repite un pedido y ya fue validado, el bot\u00f3n \u00abEliminar por duplicado\u00bb de esa tarjeta lo quita de las ventas y devuelve el stock.</p>
+          <p class="desc">Cada vez que una clienta envía su carrito desde la tienda web, el pedido queda registrado aquí. Cada producto se valida por separado con un clic, porque la clienta puede llevarse solo una parte: «Se vendió» descuenta su stock en ese momento y lo suma a la venta del pedido (una sola venta por pedido, que reparte lo de cada una); «No se vendió» no toca nada. Cuando todos los productos están validados, el pedido se cierra solo. Con los botones «Avisar a…» de cada pedido, cada dueña recibe en su WhatsApp personal solo sus productos de ese pedido, para que entre a su panel a validarlos. Si una clienta repite un pedido y ya fue validado, el botón «Eliminar por duplicado» de esa tarjeta lo quita de las ventas y devuelve el stock.</p>
           <h3 style="font-size:15.5px;font-weight:700;margin-bottom:10px;">Pendientes de validar</h3>
           <div id="pedidosPendientes"></div>
           <div id="pedidosPendientesVacio" class="vacio oculto">No hay pedidos web esperando validación.</div>
@@ -876,23 +869,15 @@
         return subtotal;
       }
       function cobradoPropio(v){
-        var mio = partePropia(v);
-        if(mio <= 0) return 0;
-        if(v.estado === "pagada") return mio;
-        var abonado = (v.abonos || []).reduce(function(s,a){ return s + (a.monto || 0); }, 0);
-        if(!v.total) return 0;
-        return Math.min(mio, mio * (abonado / v.total));
+        return partePropia(v);
       }
       function tarjetaVenta(v, opciones){
         opciones = opciones || {};
         var mio = partePropia(v);
         var cobrado = cobradoPropio(v);
         var misItems = (v.items || []).filter(function(it){ return it.duenaUid === me.uid; });
-        var abonadoTotal = (v.abonos || []).reduce(function(s,a){ return s + (a.monto || 0); }, 0);
-        var saldoTotal = Math.max(0, (v.total || 0) - abonadoTotal);
         var html = '<div class="tarjeta"><div class="fila"><div><strong>' + esc(v.clienta || "Clienta") + '</strong>' +
-          ' <span class="badge ' + (v.estado === "pagada" ? "badge-pagada" : "badge-apartado") + '">' +
-          (v.estado === "pagada" ? "Pagada" : "Apartado") + '</span></div>' +
+          ' <span class="badge badge-pagada">Pagada</span></div>' +
           '<span class="fecha">' + fechaTexto(v.fecha) + '</span></div>' +
           '<div class="fecha">Registrada por ' + esc(v.registradaPorNombre || "") + ' · Total de la venta: ' + dinero(v.total) + '</div>' +
           '<ul class="items">';
@@ -903,14 +888,7 @@
         html += '</ul><div class="totales">' +
           '<div class="fila corresponde"><span>Te corresponde</span><span>' + dinero(mio) + '</span></div>' +
           '<div class="fila"><span>Ya cobraste de esta venta</span><span>' + dinero(cobrado) + '</span></div>';
-        if(v.estado !== "pagada"){
-          html += '<div class="fila"><span>Te deben de esta venta</span><span>' + dinero(mio - cobrado) + '</span></div>' +
-                  '<div class="fila"><span>Saldo total del apartado</span><span>' + dinero(saldoTotal) + '</span></div>';
-        }
         html += '</div>';
-        if(opciones.conAbono && v.estado !== "pagada" && saldoTotal > 0){
-          html += '<div style="margin-top:12px;"><button class="btn btn-suave btn-chico" type="button" data-abono="' + v.id + '">Registrar abono</button></div>';
-        }
         html += '</div>';
         return html;
       }
@@ -925,7 +903,6 @@
         });
         $("resTotal").textContent = dinero(total);
         $("resCobrado").textContent = dinero(cobrado);
-        $("resDeben").textContent = dinero(total - cobrado);
         var mias = ventas.filter(function(v){ return partePropia(v) > 0; }).slice(0, 8);
         $("resMovimientos").innerHTML = mias.length
           ? mias.map(function(v){ return tarjetaVenta(v, {}); }).join("")
@@ -1157,9 +1134,6 @@
         $("ventaTotal").textContent = dinero(total);
       }
       $("ventaBuscar").addEventListener("input", renderVentaProductos);
-      $("ventaEstado").addEventListener("change", function(){
-        $("campoAbonoInicial").classList.toggle("oculto", this.value !== "apartado");
-      });
 
       $("ventaForm").addEventListener("submit", function(e){
         e.preventDefault();
@@ -1177,9 +1151,6 @@
         }
         var total = sel.reduce(function(s, it){ return s + it.producto.precio * it.cantidad; }, 0);
         var estado = $("ventaEstado").value;
-        var abonoInicial = estado === "apartado" ? (parseFloat($("ventaAbono").value) || 0) : 0;
-        if(abonoInicial < 0 || abonoInicial > total){ falla("El abono inicial no puede ser mayor que el total de la venta."); return; }
-        if(estado === "apartado" && abonoInicial >= total && total > 0) estado = "pagada";
         var venta = {
           fecha: firebase.firestore.FieldValue.serverTimestamp(),
           clienta: clienta,
@@ -1198,7 +1169,7 @@
           }),
           total: Math.round(total * 100) / 100,
           estado: estado,
-          abonos: abonoInicial > 0 ? [{ monto: abonoInicial, fecha: new Date() }] : []
+
         };
         $("btnRegistrarVenta").disabled = true;
         var batch = db.batch();
@@ -1213,9 +1184,7 @@
         batch.commit().then(function(){
           $("btnRegistrarVenta").disabled = false;
           $("ventaClienta").value = "";
-          $("ventaAbono").value = 0;
           $("ventaEstado").value = "pagada";
-          $("campoAbonoInicial").classList.add("oculto");
           renderVentaProductos();
           okEl.textContent = "Venta registrada. El stock se actualizó solo.";
           okEl.classList.remove("oculto");
@@ -1226,44 +1195,11 @@
       });
 
       // ================= Lista de ventas =================
-      function enlazarAbonos(contenedor){
-        contenedor.querySelectorAll("[data-abono]").forEach(function(btn){
-          btn.addEventListener("click", function(){
-            var v = ventas.filter(function(x){ return x.id === btn.getAttribute("data-abono"); })[0];
-            if(!v) return;
-            var abonado = (v.abonos || []).reduce(function(s,a){ return s + (a.monto || 0); }, 0);
-            var saldo = Math.max(0, (v.total || 0) - abonado);
-            abrirModal("Registrar abono",
-              '<p style="margin:0 0 12px;">Venta de <strong>' + esc(v.clienta || "") + '</strong> · Saldo pendiente: <strong>' + dinero(saldo) + '</strong></p>' +
-              '<div class="campo"><label for="abonoMonto">Monto del abono ($)</label>' +
-              '<input id="abonoMonto" type="number" min="0" step="0.01" /></div>' +
-              '<div id="abonoError" class="error oculto"></div>',
-              [
-                { texto:"Cancelar", clase:"btn-borde" },
-                { texto:"Guardar abono", onClick: function(){
-                    var monto = parseFloat($("abonoMonto").value) || 0;
-                    var errEl = $("abonoError");
-                    if(monto <= 0){ errEl.textContent = "Escribe un monto mayor que cero."; errEl.classList.remove("oculto"); return; }
-                    if(monto > saldo + 0.001){ errEl.textContent = "El abono no puede ser mayor que el saldo."; errEl.classList.remove("oculto"); return; }
-                    var nuevos = (v.abonos || []).concat([{ monto: monto, fecha: new Date() }]);
-                    var datos = { abonos: nuevos };
-                    if(abonado + monto >= (v.total || 0) - 0.001) datos.estado = "pagada";
-                    db.collection("ventas").doc(v.id).update(datos).then(cerrarModal).catch(function(){
-                      errEl.textContent = "No se pudo guardar el abono. Inténtalo de nuevo.";
-                      errEl.classList.remove("oculto");
-                    });
-                  }
-                }
-              ]);
-          });
-        });
-      }
       function renderVentas(){
         if(!me) return;
         var mias = ventas.filter(function(v){ return partePropia(v) > 0; });
         $("listaVentasVacio").classList.toggle("oculto", mias.length > 0);
-        $("listaVentas").innerHTML = mias.map(function(v){ return tarjetaVenta(v, { conAbono: true }); }).join("");
-        enlazarAbonos($("listaVentas"));
+        $("listaVentas").innerHTML = mias.map(function(v){ return tarjetaVenta(v, {}); }).join("");
       }
 
       // ================= Pedidos web =================
@@ -1294,8 +1230,7 @@
         var algunoVendido = items.some(function(it){ return it.estadoItem === "vendido"; }) || !!pd.ventaId;
         var html = '<div class="tarjeta"><div class="fila"><div><strong>' + esc(pd.cliente || "Clienta") + '</strong>' +
           ' <span class="badge badge-web">Pedido web</span>' +
-          ' <span class="badge ' + (pd.tipo === "apartado" ? "badge-apartado" : "badge-duena") + '">' +
-          (pd.tipo === "apartado" ? "Apartado" : "Compra") + '</span>';
+          ' <span class="badge badge-duena">Compra</span>';
         if(!conBotones){
           html += ' <span class="badge ' + (algunoVendido ? "badge-pagada" : "badge-descartado") + '">' +
             (algunoVendido ? "Confirmado" : "Descartado") + '</span>';
@@ -1463,8 +1398,7 @@
               registradaPorNombre: me.nombre,
               items: [itemVenta],
               total: Math.round((itemVenta.precio * itemVenta.cantidad) * 100) / 100,
-              estado: pd.tipo === "apartado" ? "apartado" : "pagada",
-              abonos: [],
+              estado: "pagada",
               origen: "web",
               pedidoId: pd.id
             });
@@ -1501,8 +1435,7 @@
         $("listaComprobantesVacio").classList.toggle("oculto", ventas.length > 0);
         $("listaComprobantes").innerHTML = ventas.map(function(v){
           return '<div class="tarjeta"><div class="fila"><div><strong>' + esc(v.clienta || "Clienta") + '</strong>' +
-            ' <span class="badge ' + (v.estado === "pagada" ? "badge-pagada" : "badge-apartado") + '">' +
-            (v.estado === "pagada" ? "Pagada" : "Apartado") + '</span>' +
+            ' <span class="badge badge-pagada">Pagada</span>' +
             (v.numeroComprobante ? ' <span class="badge badge-duena">' + esc(v.numeroComprobante) + '</span>' : '') +
             '</div><span class="fecha">' + fechaTexto(v.fecha) + '</span></div>' +
             '<div class="totales"><div class="fila"><span>Total de la venta</span><span>' + dinero(v.total) + '</span></div></div>' +
@@ -1541,8 +1474,6 @@
         });
       }
       function htmlComprobante(v){
-        var abonado = (v.abonos || []).reduce(function(s, a){ return s + (a.monto || 0); }, 0);
-        var saldo = Math.max(0, (v.total || 0) - abonado);
         var html = '<div class="comp-cab"><img src="data:image/png;base64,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" alt="" />' +
           '<div><div class="negocio">El Clóset de las 3 hermanas</div>' +
           '<div class="dato">WhatsApp 096 305 7331</div></div></div>' +
@@ -1563,16 +1494,7 @@
         html += '</tbody></table>' +
           '<div class="comp-total"><span>Total</span><span>' + dinero(v.total) + '</span></div>' +
           '<div class="comp-estado">';
-        if(v.estado === "pagada"){
-          html += '<strong>Estado: PAGADA</strong>';
-        } else {
-          html += '<strong>Estado: APARTADO</strong>';
-          (v.abonos || []).forEach(function(a, i){
-            html += '<div class="fila"><span>Abono ' + (i + 1) + (a.fecha ? ' · ' + fechaTexto(a.fecha) : '') + '</span><span>' + dinero(a.monto) + '</span></div>';
-          });
-          html += '<div class="fila"><span>Total abonado</span><span>' + dinero(abonado) + '</span></div>' +
-            '<div class="fila" style="font-weight:700;"><span>Saldo pendiente</span><span>' + dinero(saldo) + '</span></div>';
-        }
+        html += '<strong>Estado: PAGADA</strong>';
         html += '</div>' +
           '<div class="comp-pie">Comprobante de venta interno. No constituye factura electrónica.<br />El Clóset de las 3 hermanas · WhatsApp 096 305 7331</div>';
         return html;
@@ -1590,13 +1512,7 @@
         });
         lineas.push("");
         lineas.push("Total: " + dinero(v.total));
-        if(v.estado === "pagada"){
-          lineas.push("Estado: PAGADA");
-        } else {
-          var abonado = (v.abonos || []).reduce(function(s, a){ return s + (a.monto || 0); }, 0);
-          lineas.push("Estado: APARTADO · Abonado: " + dinero(abonado) +
-            " · Saldo pendiente: " + dinero(Math.max(0, (v.total || 0) - abonado)));
-        }
+        lineas.push("Estado: PAGADA");
         lineas.push("Comprobante de venta interno. No constituye factura electrónica.");
         return lineas.join("\n");
       }
