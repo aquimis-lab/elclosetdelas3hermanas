@@ -444,13 +444,16 @@
         <!-- PEDIDOS WEB -->
         <section id="vista-pedidos" class="vista oculto">
           <h2>Pedidos web</h2>
-          <p class="desc">Cada vez que una clienta envía su carrito desde la tienda web, el pedido queda registrado aquí. Cada producto se valida por separado con un clic, porque la clienta puede llevarse solo una parte: «Se vendió» descuenta su stock en ese momento y lo suma a la venta del pedido (una sola venta por pedido, que reparte lo de cada una); «No se vendió» no toca nada. Cuando todos los productos están validados, el pedido se cierra solo. Con los botones «Avisar a…» de cada pedido, cada dueña recibe en su WhatsApp personal solo sus productos de ese pedido, para que entre a su panel a validarlos. Si una clienta repite un pedido y ya fue validado, el botón «Eliminar por duplicado» de esa tarjeta lo quita de las ventas y devuelve el stock.</p>
+          <p class="desc">Cada vez que una clienta envía su carrito desde la tienda web, el pedido queda registrado aquí. Cada producto se valida por separado con un clic, porque la clienta puede llevarse solo una parte: «Se vendió» descuenta su stock en ese momento y lo suma a la venta del pedido (una sola venta por pedido, que reparte lo de cada una); «No se vendió» no toca nada. Cuando todos los productos están validados, el pedido se cierra solo. Con los botones «Avisar a…» de cada pedido, cada dueña recibe en su WhatsApp personal solo sus productos de ese pedido, para que entre a su panel a validarlos. Si una clienta repite un pedido y ya fue validado, el botón «Eliminar por duplicado» de esa tarjeta lo quita de las ventas, devuelve el stock y lo anota en el registro de eliminados con el nombre de quien lo eliminó.</p>
           <h3 style="font-size:15.5px;font-weight:700;margin-bottom:10px;">Pendientes de validar</h3>
           <div id="pedidosPendientes"></div>
           <div id="pedidosPendientesVacio" class="vacio oculto">No hay pedidos web esperando validación.</div>
           <h3 style="font-size:15.5px;font-weight:700;margin:20px 0 10px;">Historial de validados</h3>
           <div id="pedidosHistorial"></div>
           <div id="pedidosHistorialVacio" class="vacio oculto">Todavía no se validó ningún pedido web.</div>
+          <h3 style="font-size:15.5px;font-weight:700;margin:20px 0 10px;">Registro de pedidos eliminados</h3>
+          <div id="pedidosEliminados"></div>
+          <div id="pedidosEliminadosVacio" class="vacio oculto">No se ha eliminado ningún pedido.</div>
         </section>
 
         <!-- CORTE -->
@@ -549,6 +552,7 @@
       var productos = [];          // todo el catálogo
       var ventas = [];             // todas las ventas
       var pedidos = [];            // pedidos registrados desde la tienda web
+      var pedidosEliminados = [];  // pedidos anulados desde el panel (registro de eliminados)
       var asignandoSkus = false;   // evita asignaciones de SKU en paralelo
       var fotoDataUrl = "";        // foto en edición (data URL)
       var desuscribir = [];
@@ -847,12 +851,12 @@
         }, function(){ }));
         desuscribir.push(db.collection("ventas").orderBy("fecha","desc").onSnapshot(function(snap){
           ventas = [];
-          snap.forEach(function(doc){ var v = doc.data(); v.id = doc.id; ventas.push(v); });
+          snap.forEach(function(doc){ var v = doc.data(); v.id = doc.id; if(!v.anulada) ventas.push(v); });
           renderResumen(); renderVentas(); renderCorte(); renderComprobantes();
         }, function(){ }));
         desuscribir.push(db.collection("pedidos").orderBy("fecha","desc").onSnapshot(function(snap){
-          pedidos = [];
-          snap.forEach(function(doc){ var pd = doc.data(); pd.id = doc.id; pedidos.push(pd); });
+          pedidos = []; pedidosEliminados = [];
+          snap.forEach(function(doc){ var pd = doc.data(); pd.id = doc.id; if(pd.estado === "eliminado") pedidosEliminados.push(pd); else pedidos.push(pd); });
           renderPedidos();
         }, function(){ }));
         // Reintentos automáticos: si algún snapshot llegó antes de que todo
@@ -1292,10 +1296,23 @@
           if(botones) html += '<div style="margin-top:12px;"><div class="fecha" style="margin-bottom:6px;">Avisar a cada dueña (solo recibe lo suyo):</div><div style="display:flex;gap:8px;flex-wrap:wrap;">' + botones + '</div></div>';
         }
         if(pd.ventaId || (pd.items || []).some(function(it){ return it.estadoItem === "vendido"; })){
-          html += '<div style="margin-top:12px;border-top:1px dashed #e5d5ec;padding-top:10px;"><button class="btn btn-peligro btn-chico" type="button" data-pedido-duplicado="' + pd.id + '">Eliminar por duplicado</button> <span class="fecha">Si la clienta repiti\u00f3 este pedido: lo quita de las ventas y del resumen, y devuelve el stock de lo vendido.</span></div>';
+          html += '<div style="margin-top:12px;border-top:1px dashed #e5d5ec;padding-top:10px;"><button class="btn btn-peligro btn-chico" type="button" data-pedido-duplicado="' + pd.id + '">Eliminar por duplicado</button> <span class="fecha">Si la clienta repiti\u00f3 este pedido: lo quita de las ventas y del resumen, y devuelve el stock de lo vendido; queda registrado a tu nombre.</span></div>';
         }
         html += '</div>';
         return html;
+      }
+      function tarjetaPedidoEliminado(pd){
+        var items = (pd.items || []).map(function(it){
+          return '<li><span>' + esc(it.nombre || "") + (it.sku ? ' <span class="sku-txt">SKU ' + esc(it.sku) + '</span>' : '') + ' <span class="cant">\u00d7 ' + (it.cantidad || 0) + '</span></span><span>' + dinero((it.precio || 0) * (it.cantidad || 0)) + '</span></li>';
+        }).join("");
+        return '<div class="tarjeta" style="opacity:.78;">' +
+          '<div class="fila"><div><strong>' + esc(pd.cliente || "Clienta") + '</strong> <span class="badge badge-descartado">Eliminado</span></div>' +
+          '<span class="fecha">' + fechaTexto(pd.fecha) + '</span></div>' +
+          (items ? '<ul class="items">' + items + '</ul>' : '') +
+          '<div class="totales"><div class="fila"><span>Total del pedido</span><span>' + dinero(pd.total) + '</span></div></div>' +
+          '<div class="fecha" style="margin-top:8px;">Eliminado por <strong>' + esc(pd.eliminadoPorNombre || "") + '</strong>' +
+          (pd.fechaEliminacion ? ' \u00b7 ' + fechaTexto(pd.fechaEliminacion) : '') +
+          (pd.motivoEliminacion ? ' \u00b7 Motivo: ' + esc(pd.motivoEliminacion) : '') + '</div></div>';
       }
       function renderPedidos(){
         if(!me) return;
@@ -1305,6 +1322,8 @@
         $("pedidosHistorialVacio").classList.toggle("oculto", historial.length > 0);
         $("pedidosPendientes").innerHTML = pendientes.map(function(pd){ return tarjetaPedido(pd, true); }).join("");
         $("pedidosHistorial").innerHTML = historial.map(function(pd){ return tarjetaPedido(pd, false); }).join("");
+        $("pedidosEliminadosVacio").classList.toggle("oculto", pedidosEliminados.length > 0);
+        $("pedidosEliminados").innerHTML = pedidosEliminados.map(tarjetaPedidoEliminado).join("");
         $("pedidosPendientes").querySelectorAll("[data-item-vendido]").forEach(function(btn){
           btn.addEventListener("click", function(){
             var partes = btn.getAttribute("data-item-vendido").split(":");
@@ -1333,7 +1352,7 @@
         var pd = pedidos.filter(function(x){ return x.id === pedidoId; })[0];
         if(!pd) return;
         var vendidos = (pd.items || []).filter(function(it){ return it.estadoItem === "vendido"; });
-        if(!confirm("\u00bfEliminar el pedido de " + (pd.cliente || "la clienta") + " por duplicado?\n\nSe borrar\u00e1n el pedido y su venta: dejar\u00e1 de sumar en el resumen y en el corte, y el stock de los productos vendidos volver\u00e1 a como estaba.\n\nEsta acci\u00f3n no se puede deshacer.")) return;
+        if(!confirm("\u00bfEliminar el pedido de " + (pd.cliente || "la clienta") + " por duplicado?\n\nEl pedido saldr\u00e1 de la lista y su venta dejar\u00e1 de sumar en el resumen y en el corte; el stock de los productos vendidos volver\u00e1 a como estaba.\n\nNo se borra del todo: quedar\u00e1 en el Registro de pedidos eliminados con tu nombre, como constancia de qui\u00e9n lo elimin\u00f3.")) return;
         if(btn) btn.disabled = true;
         var batch = db.batch();
         vendidos.forEach(function(it){
@@ -1344,8 +1363,22 @@
             batch.set(db.collection("catalogo").doc(prod.id), { stock: ns }, { merge: true });
           }
         });
-        if(pd.ventaId) batch.delete(db.collection("ventas").doc(pd.ventaId));
-        batch.delete(db.collection("pedidos").doc(pd.id));
+        if(pd.ventaId){
+          batch.set(db.collection("ventas").doc(pd.ventaId), {
+            anulada: true,
+            anuladaPorUid: me.uid,
+            anuladaPorNombre: me.nombre,
+            fechaAnulacion: firebase.firestore.FieldValue.serverTimestamp(),
+            motivoAnulacion: "Duplicado"
+          }, { merge: true });
+        }
+        batch.update(db.collection("pedidos").doc(pd.id), {
+          estado: "eliminado",
+          eliminadoPorUid: me.uid,
+          eliminadoPorNombre: me.nombre,
+          fechaEliminacion: firebase.firestore.FieldValue.serverTimestamp(),
+          motivoEliminacion: "Duplicado"
+        });
         batch.commit().catch(function(e){
           if(btn) btn.disabled = false;
           alert("No se pudo eliminar el pedido. Int\u00e9ntalo de nuevo.");
